@@ -1,6 +1,6 @@
 /* Lean 185 service worker: keeps the app opening offline. API calls are never cached here. */
-const CACHE = "lean185-shell-v1";
-const SHELL = ["/lift", "/lift/index.html", "/lift/manifest.webmanifest", "/lift/icon-180.png", "/lift/icon-192.png", "/lift/icon-512.png"];
+const CACHE = "lean185-shell-v2";
+const SHELL = ["/lift", "/lift/index.html", "/lift/manifest.webmanifest", "/lift/ex-plan.json", "/lift/icon-180.png", "/lift/icon-192.png", "/lift/icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

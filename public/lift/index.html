@@ -193,6 +193,25 @@ body{padding-top:calc(env(safe-area-inset-top,0px) + 14px)}
   .act-main button{min-height:50px}
   .act-main .full{grid-column:1/-1}
 }
+
+.exhead{display:flex;gap:12px;align-items:flex-start}
+.exhead .extext{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.thumb{flex:none;width:76px;height:76px;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);position:relative}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.noimg{display:none}
+.xpics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.xpics img{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--bg);display:block}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.tagrow{display:flex;gap:6px;flex-wrap:wrap}
+.tag{padding:3px 10px;border-radius:99px;background:var(--accent-soft);border:1px solid var(--accent);font-size:12px;font-weight:600}
+.tag.s{background:var(--bg);border-color:var(--line);color:var(--muted)}
+.res{display:flex;gap:10px;align-items:center;width:100%;min-height:56px;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-weight:600}
+.res small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.res img{width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none;background:var(--panel)}
+.reslist{display:flex;flex-direction:column;gap:8px}
+.sheet input[type=search],.sheet input[type=text],.sheet input[type=number],.sheet select{width:100%;box-sizing:border-box;font-size:16px;min-height:48px}
+.sheet .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.addbtn{width:100%;min-height:52px;margin-top:12px;font-size:16px}
 .foot{color:var(--muted);font-size:12px}
 .twocol{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
 .shop h3{margin:6px 0 2px}
@@ -211,7 +230,7 @@ body{padding-top:calc(env(safe-area-inset-top,0px) + 14px)}
       <div><span class="label">Today, New York</span><b id="hdrDate" class="num">...</b></div>
       <div><span class="label">Time</span><b id="hdrClock" class="num">...</b></div>
       <div><span class="label">Block</span><b id="hdrBlock">...</b></div>
-      <div><span class="label">To Jul 21</span><b id="hdrDays" class="num">...</b></div>
+      <div><span class="label">Days to Jul 21</span><b id="hdrDays" class="num">...</b></div>
     </div>
   </div>
   <div class="banner" id="banner" hidden></div>
@@ -367,9 +386,9 @@ const clampDay=s=>s<PLAN_START?PLAN_START:s>END?END:s;
 const blockOf=s=>BLOCKS.find(b=>s<=b.to)||BLOCKS[BLOCKS.length-1];
 
 /* ---------------- state and storage ---------------- */
-const state={weights:[],runs:[],habits:{},days:{},food:{},shop:{},lifts:{}};
+const state={weights:[],runs:[],habits:{},days:{},food:{},shop:{},lifts:{},custom:{reg:{},perm:{}}};
 const SHARDS=["lifts_2026_11", "lifts_2026_12", "lifts_2027_01", "lifts_2027_02", "lifts_2027_03", "lifts_2027_04", "lifts_2027_05", "lifts_2027_06", "lifts_2027_07"];
-const DOCS=["weights","runs","habits","days","food","shop"].concat(SHARDS);
+const DOCS=["weights","runs","habits","days","food","shop","custom"].concat(SHARDS);
 const store={mode:"memory",db:null,chains:{}};
 let sel=clampDay(TODAY),tab="today",calAll=false,liftPick="",raf=0;
 const drafts={};
@@ -394,6 +413,7 @@ function bodyOf(name){
   if(name==="weights"||name==="runs")return{entries:state[name]};
   if(name.indexOf("lifts_")===0)return{entries:state.lifts[name]||[]};
   if(name==="shop")return{checked:state.shop};
+  if(name==="custom")return{reg:state.custom.reg,perm:state.custom.perm};
   return{days:state[name]};
 }
 function applyDoc(name,data){
@@ -401,6 +421,7 @@ function applyDoc(name,data){
   if(name==="weights"||name==="runs")state[name]=Array.isArray(d.entries)?d.entries:[];
   else if(name.indexOf("lifts_")===0)state.lifts[name]=Array.isArray(d.entries)?d.entries:[];
   else if(name==="shop")state.shop=d.checked||{};
+  else if(name==="custom")state.custom={reg:d.reg||{},perm:d.perm||{}};
   else state[name]=d.days||{};
   if(JSON.stringify(bodyOf(name))!==before)schedule();
 }
@@ -546,6 +567,101 @@ function renderHeader(){
 function go(t){tab=t;try{history.replaceState(null,"","#"+t)}catch(e){location.hash=t}schedule()}
 
 
+
+/* ---------------- exercise pictures and custom exercises ---------------- */
+let XPLAN=null,XLIB=null;
+fetch("/lift/ex-plan.json").then(r=>r.ok?r.json():null).then(j=>{if(j){XPLAN=j;schedule()}}).catch(()=>{});
+function exId(name){const c=state.custom.reg[name];if(c&&c.id)return c.id;const x=XPLAN&&XPLAN[name];return x?x.id:null}
+function exImg(name,i){
+  const id=exId(name);if(!id)return null;
+  if(XPLAN&&XPLAN[name]&&!(state.custom.reg[name]&&state.custom.reg[name].id))return "/lift/ex/"+encodeURIComponent(id)+"/"+i+".jpg";
+  return "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/"+encodeURIComponent(id)+"/"+i+".jpg";
+}
+function exList(p){
+  const k=p.key;if(!k)return[];
+  const mk=(x,scope,i)=>({n:x.n,s:{base:x.t,build:x.t,deload:x.t,cut:x.t},cue:"",added:true,scope:scope,i:i});
+  const perm=(state.custom.perm[k]||[]).map((x,i)=>mk(x,"perm",i));
+  const day=((state.days[sel]||{}).add||[]).map((x,i)=>mk(x,"day",i));
+  return SESS[k].ex.concat(perm,day);
+}
+function imgTag(name,i,cls){
+  const u=exImg(name,i);if(!u)return null;
+  const im=h("img",{src:u,alt:name+" position "+(i+1),loading:"lazy",class:cls||""});
+  im.addEventListener("error",()=>{im.style.display="none";if(im.parentNode&&im.parentNode.classList.contains("thumb"))im.parentNode.classList.add("noimg")});
+  return im;
+}
+function openInfo(e){
+  const r=$("sheetRoot"),name=e.n;clear(r);r.hidden=false;r.onclick=ev=>{if(ev.target===r)closeSheet()};
+  const box=h("div",{class:"sheet",role:"dialog","aria-label":name});r.appendChild(box);
+  box.appendChild(h("div",{class:"head"},h("h3",{text:name}),h("button",{class:"ghost sm",onclick:closeSheet},"Close")));
+  if(exId(name)){const pics=h("div",{class:"xpics"});[0,1].forEach(i=>{const t=imgTag(name,i);if(t)pics.appendChild(t)});box.appendChild(pics)}
+  else box.appendChild(h("div",{class:"sub",text:"No picture for this one."}));
+  const m=muscleMap(name),tg=h("div",{class:"tagrow"});
+  m.p.forEach(k=>tg.appendChild(h("span",{class:"tag",text:MUSCLES[k]||k})));m.s.forEach(k=>tg.appendChild(h("span",{class:"tag s",text:MUSCLES[k]||k})));
+  if(m.p.length||m.s.length)box.appendChild(tg);
+  if(e.cue)box.appendChild(h("div",{class:"sub",text:e.cue}));
+  const st=XPLAN&&XPLAN[name]&&XPLAN[name].steps;
+  if(st&&st.length){box.appendChild(h("div",{class:"label",text:"How to"}));const ol=h("ol",{class:"steps"});st.forEach(t=>ol.appendChild(h("li",{text:t})));box.appendChild(ol)}
+  if(e.added){
+    box.appendChild(h("button",{class:"ghost addbtn",onclick:()=>{
+      if(e.scope==="perm"){const a=state.custom.perm[p0key()]||[];a.splice(e.i,1);state.custom.perm[p0key()]=a;persist("custom")}
+      else{const a=((state.days[sel]||{}).add||[]).slice();a.splice(e.i,1);patchDay(sel,{add:a.length?a:""})}
+      closeSheet();schedule();
+    }},e.scope==="perm"?"Remove from every "+SESS[p0key()].name:"Remove from today"));
+  }
+}
+const p0key=()=>plan(sel).key;
+const GROUPKEYS=[["chest","Chest"],["shoulders","Shoulders"],["reardelts","Rear delts"],["lats","Back and lats"],["traps","Traps"],["lowback","Lower back"],["biceps","Biceps"],["triceps","Triceps"],["forearms","Forearms"],["abs","Abs"],["quads","Quads"],["hams","Hamstrings"],["glutes","Glutes"],["calves","Calves"]];
+function openAdd(){
+  const r=$("sheetRoot"),key=p0key();clear(r);r.hidden=false;r.onclick=ev=>{if(ev.target===r)closeSheet()};
+  const box=h("div",{class:"sheet",role:"dialog","aria-label":"Add exercise"});r.appendChild(box);
+  const already=()=>exList(plan(sel)).map(x=>x.n);
+  function search(){
+    clear(box);box.appendChild(h("div",{class:"head"},h("h3",{text:"Add exercise"}),h("button",{class:"ghost sm",onclick:closeSheet},"Close")));
+    const q=h("input",{type:"search",placeholder:"Search 870 exercises, like incline curl",autocomplete:"off","aria-label":"Search exercises"});
+    const list=h("div",{class:"reslist"});box.appendChild(q);box.appendChild(list);
+    function draw(){
+      clear(list);const t=q.value.trim().toLowerCase();
+      if(!XLIB){list.appendChild(h("div",{class:"sub",text:"Loading the exercise list..."}));return}
+      const words=t.split(/\s+/).filter(Boolean);
+      let res=words.length?XLIB.filter(x=>words.every(w=>x[0].toLowerCase().indexOf(w)>=0)):XLIB.filter(x=>x[2].length).slice(0,0);
+      res.sort((a,b)=>a[0].length-b[0].length);
+      res.slice(0,25).forEach(x=>list.appendChild(h("button",{class:"res",onclick:()=>config({n:x[0],id:x[1],p:x[2],s:x[3]})},imgTag(x[0],0)||null,h("span",null,x[0],h("small",{text:(x[2].map(k=>MUSCLES[k]||k).join(", ")||"")+(x[4]?" · "+x[4]:"")})))));
+      if(t)list.appendChild(h("button",{class:"res",onclick:()=>config({n:q.value.trim(),id:null,p:[],s:[],own:true})},h("span",null,'Add "'+q.value.trim()+'" as my own',h("small",{text:"Not in the list? Name it yourself"}))));
+      if(!t)list.appendChild(h("div",{class:"sub",text:"Type a name to search. Pictures come with each one."}));
+    }
+    q.addEventListener("input",draw);draw();
+    if(!XLIB)fetch("/lift/ex-lib.json").then(rr=>rr.json()).then(j=>{XLIB=j.map(x=>x);for(let i=0;i<XLIB.length;i++){}draw()}).catch(()=>{list.textContent="Could not load the exercise list. You can still type a name and add it yourself."});
+    setTimeout(()=>q.focus(),60);
+  }
+  function config(x){
+    clear(box);box.appendChild(h("div",{class:"head"},h("h3",{text:x.n}),h("button",{class:"ghost sm",onclick:closeSheet},"Close")));
+    if(x.id){const pics=h("div",{class:"xpics"});[0,1].forEach(i=>{const im=h("img",{src:"https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/"+encodeURIComponent(x.id)+"/"+i+".jpg",alt:x.n+" position "+(i+1)});im.addEventListener("error",()=>{im.style.display="none"});pics.appendChild(im)});box.appendChild(pics)}
+    let mus=h("select",{"aria-label":"Main muscle"},...GROUPKEYS.map(g=>h("option",{value:g[0]},g[1])));
+    if(x.own){box.appendChild(h("div",{class:"label",text:"Main muscle worked"}));box.appendChild(mus)}
+    else{const tg=h("div",{class:"tagrow"});x.p.forEach(k=>tg.appendChild(h("span",{class:"tag",text:MUSCLES[k]||k})));x.s.forEach(k=>tg.appendChild(h("span",{class:"tag s",text:MUSCLES[k]||k})));box.appendChild(tg)}
+    const sets=h("input",{type:"number",inputmode:"numeric",min:"1",max:"10",value:"3","aria-label":"Sets"}),reps=h("input",{type:"number",inputmode:"numeric",min:"1",max:"100",value:"10","aria-label":"Reps"});
+    box.appendChild(h("div",{class:"two"},h("div",null,h("div",{class:"label",text:"Sets"}),sets),h("div",null,h("div",{class:"label",text:"Reps"}),reps)));
+    let scope="day";
+    const o=h("div",{class:"opts"}),b1=h("button",{class:"opt cur"},"Just today"),b2=h("button",{class:"opt"},"Every "+SESS[key].name);
+    const pick=v=>{scope=v;b1.className="opt"+(v==="day"?" cur":"");b2.className="opt"+(v==="perm"?" cur":"")};
+    b1.onclick=()=>pick("day");b2.onclick=()=>pick("perm");o.appendChild(b1);o.appendChild(b2);box.appendChild(o);
+    const msg=h("div",{class:"hint",style:"color:var(--bad);font-weight:600"});
+    box.appendChild(h("button",{class:"good addbtn",onclick:()=>{
+      const sv=Math.round(num(sets.value)||0),rv=Math.round(num(reps.value)||0);
+      if(sv<1||rv<1){msg.textContent="Enter sets and reps.";return}
+      if(already().indexOf(x.n)>=0){msg.textContent="That one is already in this workout.";return}
+      const t=sv+"x"+rv;
+      if(x.own){state.custom.reg[x.n]={id:null,p:[mus.value],s:[]}}else state.custom.reg[x.n]={id:x.id,p:x.p,s:x.s};
+      if(scope==="perm"){(state.custom.perm[key]=state.custom.perm[key]||[]).push({n:x.n,t:t});persist("custom")}
+      else{persist("custom");patchDay(sel,{add:((state.days[sel]||{}).add||[]).concat([{n:x.n,t:t}])})}
+      closeSheet();schedule();
+    }},"Add to workout"));
+    box.appendChild(msg);
+    box.appendChild(h("button",{class:"ghost addbtn",style:"margin-top:0",onclick:search},"Back to search"));
+  }
+  search();
+}
 const keyOf=x=>{const p=plan(x);return p.key||(p.pill==="run"?"run":"rest")};
 const isRest=x=>!plan(x).key&&!plan(x).run;
 const doneText=x=>(state.days[x]||{}).rest?"Rested":"Done";
@@ -638,8 +754,10 @@ function exerciseCard(e,col,idx,p){
   if(dr.w==null&&sg)dr.w=String(sg.w);
   if(dr.r==null&&t.top)dr.r=String(t.top);
   const card=h("div",{class:"ex"});
-  card.appendChild(h("div",{class:"hd"},h("span",{class:"nm",text:e.n}),h("span",{class:"tg",text:tg})));
-  if(e.cue)card.appendChild(h("div",{class:"cue",text:e.cue}));
+  const th=exId(e.n)?h("button",{class:"thumb",type:"button","aria-label":"Show "+e.n+" pictures",onclick:()=>openInfo(e)},imgTag(e.n,0)):null;
+  card.appendChild(h("div",{class:"exhead"},th,h("div",{class:"extext"},h("div",{class:"hd"},h("span",{class:"nm",text:e.n}),h("span",{class:"tg",text:tg})),
+    e.cue?h("div",{class:"cue",text:e.cue}):null,
+    h("button",{class:"ghost sm",type:"button",style:"align-self:flex-start;min-height:36px",onclick:()=>openInfo(e)},e.added?"Details":"Pictures and how to"))));
   const chips=h("div",{class:"chips"}),n=Math.max(t.sets,logged.length);
   for(let i=0;i<n;i++){const l=logged[i];chips.appendChild(l?h("span",{class:"chip on"},l.lb+" x "+l.reps):h("button",{class:"chip",type:"button","aria-label":"Log set "+(i+1),onclick:()=>doLog()},"Set "+(i+1)))}
   card.appendChild(chips);
@@ -708,7 +826,7 @@ function viewToday(){
     main.appendChild(rb);
   }
   if(p.key){
-    const S_=SESS[p.key],all=S_.ex,tot=all.reduce((a,e)=>a+parseTarget(e.s[b.col]).sets,0),cnt=setsOn(sel).length;
+    const S_=SESS[p.key],all=exList(p),tot=all.reduce((a,e)=>a+parseTarget(e.s[b.col]).sets,0),cnt=setsOn(sel).length;
     main.appendChild(h("div",{class:"hint",style:"margin-bottom:4px",text:cnt+" sets logged. Planned about "+tot+" sets. Log each set and a rest timer starts."}));
     all.forEach((e,i)=>main.appendChild(exerciseCard(e,b.col,i,p)));
     const ss=setsOn(sel),vol=ss.reduce((a,l)=>a+l.lb*l.reps,0),exn=new Set(ss.map(l=>l.ex)).size,subAt=(state.days[sel]||{}).sub;
@@ -720,6 +838,7 @@ function viewToday(){
     if(done)sb.appendChild(h("button",{class:"ghost",style:"margin-top:8px",onclick:()=>patchDay(sel,{st:"",sub:""})},"Reopen workout"));
     else sb.appendChild(h("button",{class:"good",style:"width:100%;font-size:16px",onclick:()=>{if(!ss.length){sbm.textContent="Log at least one set first.";return}submitDay()}},"Submit workout"));
     sb.appendChild(sbm);main.appendChild(sb);
+    main.insertBefore(h("button",{class:"ghost addbtn",type:"button",onclick:openAdd},"+ Add exercise"),sb);
   }else if(!p.run){main.appendChild(restBlock())}
   // side
   const tk=kcalRange(sel),pm=protMin(sel),tt=totals(sel);
@@ -793,6 +912,7 @@ const MUSCLES={chest:"Chest",shoulders:"Shoulders",reardelts:"Rear delts",traps:
 const GROUPS=[["Chest",["chest"]],["Shoulders",["shoulders","reardelts"]],["Back",["lats","traps","lowback"]],["Arms",["biceps","triceps","forearms"]],["Legs",["quads","hams","glutes","calves"]],["Core",["abs"]]];
 function muscleMap(name){
   const n=String(name).toLowerCase(),P=(a,b)=>({p:a,s:b||[]});
+  const cr=state.custom.reg[name]||(XPLAN&&XPLAN[name]);if(cr&&cr.p&&cr.p.length)return P(cr.p,cr.s);
   if(/wrist curl/.test(n))return P(["forearms"]);
   if(/leg curl/.test(n))return P(["hams"]);
   if(/curl/.test(n))return P(["biceps"],["forearms"]);
@@ -978,7 +1098,7 @@ function viewProgress(){
   root.appendChild(wlp);
 
   // lifts
-  const names=[];SESS&&Object.keys(SESS).forEach(k=>SESS[k].ex.forEach(e=>{if(names.indexOf(e.n)<0)names.push(e.n)}));
+  const names=[];SESS&&Object.keys(SESS).forEach(k=>SESS[k].ex.forEach(e=>{if(names.indexOf(e.n)<0)names.push(e.n)}));Object.keys(state.custom.reg).forEach(n=>{if(names.indexOf(n)<0)names.push(n)});
   if(!liftPick)liftPick="Back squat";
   const lp=h("div",{class:"panel"},h("div",{class:"head"},h("h2",null,"Lift progress"),h("select",{"aria-label":"Choose an exercise",onchange:e=>{liftPick=e.target.value;schedule()}},...names.map(n=>h("option",{value:n,selected:n===liftPick},n)))));
   const by={};allLifts().filter(l=>l.ex===liftPick).forEach(l=>{const o=by[l.d]||(by[l.d]={lb:0,reps:0,n:0});o.n++;if(l.lb>o.lb||(l.lb===o.lb&&l.reps>o.reps)){o.lb=l.lb;o.reps=l.reps}});

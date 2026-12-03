@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
-const NAME = /^(weights|runs|habits|days|food|shop|lifts_\d{4}_\d{2})$/;
+const NAME = /^(weights|runs|habits|days|food|shop|custom|lifts_\d{4}_\d{2})$/;
 const MAX_BYTES = 400_000;
 
 // Replaces one document. The dashboard sends whole documents, same as it did inside Claude.

@@ -7,3 +7,12 @@ create table if not exists public.lift_docs (
 );
 alter table public.lift_docs enable row level security;
 revoke all on public.lift_docs from anon, authenticated;
+
+-- Product, receipt and supplement photos (small JPEGs stored as base64 text).
+create table if not exists public.lift_photos (
+  id text primary key,
+  data text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.lift_photos enable row level security;
+revoke all on public.lift_photos from anon, authenticated;

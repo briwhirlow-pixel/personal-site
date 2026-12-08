@@ -13,6 +13,8 @@ export default function robots(): MetadataRoute.Robots {
           "/gym/*",
           "/lift",
           "/lift/*",
+          "/money",
+          "/money/*",
           "/api/*",
           "/invoice/*",
           "/delivery/*",

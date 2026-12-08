@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/lift", destination: "/lift/index.html" },
       { source: "/lift/", destination: "/lift/index.html" },
+      { source: "/money", destination: "/money/index.html" },
+      { source: "/money/", destination: "/money/index.html" },
     ];
   },
   async headers() {
@@ -15,6 +17,12 @@ const nextConfig: NextConfig = {
       ] },
       { source: "/lift", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/lift/:path*", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "X-Robots-Tag", value: "noindex" }] },
+      { source: "/money-sw.js", headers: [
+        { key: "Cache-Control", value: "no-cache" },
+        { key: "Service-Worker-Allowed", value: "/money" },
+      ] },
+      { source: "/money", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "X-Robots-Tag", value: "noindex" }] },
+      { source: "/money/:path*", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "X-Robots-Tag", value: "noindex" }] },
     ];
   },
 };

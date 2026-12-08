@@ -1,4 +1,4 @@
-import { createHmac } from 'crypto';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import { cookies } from 'next/headers';
 
 const COOKIE_NAME = 'bbb-admin-session';
@@ -12,14 +12,23 @@ export function createSessionToken(): string {
   return createHmac('sha256', getSecret()).update('bbb-admin-session-v1').digest('hex');
 }
 
-export function verifyPassword(input: string): boolean {
-  return input === getSecret();
+// Compare through a digest so the length never leaks and the compare takes constant time.
+function safeEqual(a: string, b: string): boolean {
+  const ha = createHash('sha256').update(a).digest();
+  const hb = createHash('sha256').update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
+
+export function verifyPassword(input: unknown): boolean {
+  const secret = getSecret();
+  // No password configured must never mean "any password works".
+  if (!secret || typeof input !== 'string' || input.length === 0) return false;
+  return safeEqual(input, secret);
 }
 
 export function verifyToken(token: string): boolean {
   if (!getSecret()) return false;
-  const expected = createSessionToken();
-  return token === expected;
+  return safeEqual(token, createSessionToken());
 }
 
 export async function isAuthenticated(): Promise<boolean> {
